@@ -1,50 +1,109 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Reporte Consolidado</title>
-  <style>
-    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
-    iframe {
-      position: absolute; top: 0; left: 0;
-      width: 100%; height: 100%; border: 0;
-    }
-    .visible { z-index: 2; opacity: 1; }
-    .oculto  { z-index: 1; opacity: 0; pointer-events: none; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reporte Consolidado</title>
+<style>
+  html, body { margin:0; height:100%; overflow:hidden; font-family:Segoe UI, Arial, sans-serif; background:#fff; }
+  body { display:flex; flex-direction:column; }
+  nav { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:6px 8px; border-bottom:3px solid #f5333f; }
+  button { border:0; border-radius:6px; padding:7px 12px; font-size:14px; cursor:pointer; background:#e8ecef; color:#013349; }
+  button.activo { background:#013349; color:#fff; }
+  #actualizar { margin-left:auto; background:#f5333f; color:#fff; }
+  .sub { display:none; width:100%; gap:6px; }
+  .sub.abierto { display:flex; }
+  #estado { font-size:12px; color:#666; }
+  #visor { position:relative; flex:1; }
+  #visor iframe { position:absolute; top:0; left:0; width:100%; height:100%; border:0; }
+</style>
 </head>
 <body>
-  <iframe id="a" class="visible" title="Reporte Consolidado" allowfullscreen></iframe>
-  <iframe id="b" class="oculto" title="Reporte Consolidado" allowfullscreen></iframe>
+<nav>
+  <button data-version="inicio" data-pagina="a340c6d922c69b1cc910">Inicio</button>
+  <button data-version="movil" data-pagina="196960c60719409c68d5">Móvil</button>
+  <button data-version="escritorio" data-pagina="446a006fb8622b2e05e8">Escritorio</button>
+  <button id="actualizar">⟳ Actualizar</button>
+  <span id="estado"></span>
+  <div class="sub" data-grupo="movil">
+    <button data-pagina="196960c60719409c68d5">Vista general</button>
+    <button data-pagina="14204eb78c4108ba152e">IF - Filial</button>
+  </div>
+  <div class="sub" data-grupo="escritorio">
+    <button data-pagina="446a006fb8622b2e05e8">Vista general</button>
+    <button data-pagina="eb08cab6c609dd015d85">IF - Filial</button>
+  </div>
+</nav>
+<div id="visor"></div>
 
-  <script>
-    var URL_REPORTE = "https://app.powerbi.com/view?r=eyJrIjoiZTRmMjI0MTQtNTkzYi00NTI1LTk2YjAtNTVjMWIwZmVjNmU3IiwidCI6ImVhNWVjM2VhLWU0YzktNDRlYi1hMzA5LTgxYjgwZWQwMjY1NSIsImMiOjR9";
-    var INTERVALO = 60 * 1000;     // cada cuánto recargar (1 minuto)
-    var ESPERA_DIBUJO = 15 * 1000; // margen para que Power BI dibuje las visuales
+<script>
+var BASE = "https://app.powerbi.com/view?r=eyJrIjoiZTRmMjI0MTQtNTkzYi00NTI1LTk2YjAtNTVjMWIwZmVjNmU3IiwidCI6ImVhNWVjM2VhLWU0YzktNDRlYi1hMzA5LTgxYjgwZWQwMjY1NSIsImMiOjR9&pageName=";
+var CADA = 5 * 60 * 1000;   // actualización automática
+var ESPERA = 15 * 1000;     // margen para que Power BI dibuje
 
-    var visible = document.getElementById("a");
-    var oculto = document.getElementById("b");
+var visor = document.getElementById("visor");
+var estado = document.getElementById("estado");
+var botones = document.querySelectorAll("button[data-pagina]");
+var pagina = botones[0].getAttribute("data-pagina");
+var actual = null, nuevo = null, reloj = null, espera = null;
 
-    visible.src = URL_REPORTE;
+function crear(capa) {
+  var f = document.createElement("iframe");
+  f.title = "Reporte Consolidado";
+  f.allowFullscreen = true;
+  f.style.zIndex = capa;
+  f.src = BASE + pagina;
+  visor.appendChild(f);
+  return f;
+}
 
-    function refrescar() {
-      // Carga la copia nueva por detrás, sin tocar la que se está viendo
-      oculto.onload = function () {
-        oculto.onload = null;
-        setTimeout(function () {
-          oculto.className = "visible";
-          visible.className = "oculto";
-          var anterior = visible;
-          visible = oculto;
-          oculto = anterior;
-          setTimeout(refrescar, INTERVALO);
-        }, ESPERA_DIBUJO);
-      };
-      oculto.src = URL_REPORTE;
-    }
+function limpiar() {
+  clearTimeout(reloj);
+  clearTimeout(espera);
+  if (nuevo) { nuevo.remove(); nuevo = null; }
+  estado.textContent = "";
+}
 
-    setTimeout(refrescar, INTERVALO);
-  </script>
+// Cambio de página desde el menú
+function abrir(id) {
+  limpiar();
+  pagina = id;
+  var version = "inicio";
+  document.querySelectorAll(".sub").forEach(function (g) {
+    var contiene = g.querySelector('[data-pagina="' + id + '"]') !== null;
+    g.className = contiene ? "sub abierto" : "sub";
+    if (contiene) version = g.getAttribute("data-grupo");
+  });
+  botones.forEach(function (b) {
+    var v = b.getAttribute("data-version");
+    var activo = v ? v === version : b.getAttribute("data-pagina") === id;
+    b.className = activo ? "activo" : "";
+  });
+  if (actual) actual.remove();
+  actual = crear(1);
+  reloj = setTimeout(actualizar, CADA);
+}
+
+// Recarga la página actual por detrás y la cambia cuando está lista
+function actualizar() {
+  limpiar();
+  estado.textContent = "Actualizando…";
+  nuevo = crear(0);
+  espera = setTimeout(function () {
+    actual.remove();
+    actual = nuevo;
+    actual.style.zIndex = 1;
+    nuevo = null;
+    estado.textContent = "";
+    reloj = setTimeout(actualizar, CADA);
+  }, ESPERA);
+}
+
+botones.forEach(function (b) {
+  b.onclick = function () { abrir(b.getAttribute("data-pagina")); };
+});
+document.getElementById("actualizar").onclick = actualizar;
+abrir(pagina);
+</script>
 </body>
 </html>
