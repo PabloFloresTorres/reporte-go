@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reporte Consolidado</title>
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+    iframe {
+      position: absolute; top: 0; left: 0;
+      width: 100%; height: 100%; border: 0;
+    }
+    .visible { z-index: 2; opacity: 1; }
+    .oculto  { z-index: 1; opacity: 0; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <iframe id="a" class="visible" title="Reporte Consolidado" allowfullscreen></iframe>
+  <iframe id="b" class="oculto" title="Reporte Consolidado" allowfullscreen></iframe>
+
+  <script>
+    var URL_REPORTE = "https://app.powerbi.com/view?r=eyJrIjoiZTRmMjI0MTQtNTkzYi00NTI1LTk2YjAtNTVjMWIwZmVjNmU3IiwidCI6ImVhNWVjM2VhLWU0YzktNDRlYi1hMzA5LTgxYjgwZWQwMjY1NSIsImMiOjR9";
+    var INTERVALO = 60 * 1000;     // cada cuánto recargar (1 minuto)
+    var ESPERA_DIBUJO = 15 * 1000; // margen para que Power BI dibuje las visuales
+
+    var visible = document.getElementById("a");
+    var oculto = document.getElementById("b");
+
+    visible.src = URL_REPORTE;
+
+    function refrescar() {
+      // Carga la copia nueva por detrás, sin tocar la que se está viendo
+      oculto.onload = function () {
+        oculto.onload = null;
+        setTimeout(function () {
+          oculto.className = "visible";
+          visible.className = "oculto";
+          var anterior = visible;
+          visible = oculto;
+          oculto = anterior;
+          setTimeout(refrescar, INTERVALO);
+        }, ESPERA_DIBUJO);
+      };
+      oculto.src = URL_REPORTE;
+    }
+
+    setTimeout(refrescar, INTERVALO);
+  </script>
+</body>
+</html>
