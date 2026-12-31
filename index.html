@@ -13,7 +13,7 @@
   #actualizar { margin-left:auto; background:#f5333f; color:#fff; }
   .sub { display:none; gap:6px; }
   .sub.abierto { display:flex; }
-  #estado { font-size:12px; color:#666; }
+  #estado { margin-left:auto; font-size:12px; color:#666; }
   #visor { position:relative; flex:1; }
   #visor iframe { position:absolute; top:0; left:0; width:100%; height:100%; border:0; }
   nav[hidden], #portada[hidden], #visor[hidden] { display:none; }
@@ -75,8 +75,7 @@
     <button data-pagina="446a006fb8622b2e05e8">Vista general</button>
     <button data-pagina="eb08cab6c609dd015d85">IF - Filial</button>
   </div>
-  <button id="actualizar">⟳ Actualizar</button>
-  <span id="estado"></span>
+  <span id="estado">Las visuales se recargan solas cada 5 minutos</span>
 </nav>
 <div id="visor" hidden></div>
 
@@ -92,6 +91,8 @@ var portada = document.getElementById("portada");
 var menu = document.querySelector("nav");
 var pagina = null;
 var actual = null, nuevo = null, reloj = null, espera = null;
+// En celulares y tablets se usa una sola copia del reporte, para no agotar la memoria
+var esMovil = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1;
 
 function crear(capa) {
   var f = document.createElement("iframe");
@@ -107,7 +108,6 @@ function limpiar() {
   clearTimeout(reloj);
   clearTimeout(espera);
   if (nuevo) { nuevo.remove(); nuevo = null; }
-  estado.textContent = "";
 }
 
 function mostrar(enPortada) {
@@ -142,14 +142,18 @@ function irInicio() {
 // Recarga la página actual por detrás y la cambia cuando está lista
 function actualizar() {
   limpiar();
-  estado.textContent = "Actualizando…";
+  if (esMovil) {
+    actual.remove();
+    actual = crear(1);
+    reloj = setTimeout(actualizar, CADA);
+    return;
+  }
   nuevo = crear(0);
   espera = setTimeout(function () {
     actual.remove();
     actual = nuevo;
     actual.style.zIndex = 1;
     nuevo = null;
-    estado.textContent = "";
     reloj = setTimeout(actualizar, CADA);
   }, ESPERA);
 }
@@ -162,7 +166,6 @@ document.querySelectorAll("[data-ir]").forEach(function (b) {
     abrir(document.querySelector('[data-grupo="' + b.getAttribute("data-ir") + '"] button').getAttribute("data-pagina"));
   };
 });
-document.getElementById("actualizar").onclick = actualizar;
 document.getElementById("inicio").onclick = irInicio;
 </script>
 </body>
